@@ -1,0 +1,15 @@
+[Unit]
+Description=Teleonome organs (heart, hippocampus, cerebellum, web server, hypothalamus)
+After=network-online.target postgresql.service
+Wants=network-online.target postgresql.service
+
+[Service]
+# startteleonome.sh starts the organs in the background and exits; Medula (cron) keeps them running.
+Type=oneshot
+RemainAfterExit=yes
+ExecStart=/bin/sh /home/pi/Teleonome/startteleonome.sh
+StandardOutput=append:/home/pi/Teleonome/logs/startteleonome.log
+StandardError=append:/home/pi/Teleonome/logs/startteleonome.log
+
+[Install]
+WantedBy=multi-user.target

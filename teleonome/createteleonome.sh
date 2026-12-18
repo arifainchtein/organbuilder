@@ -13,7 +13,9 @@
 #                        --secret-file ~/bundle/SecretKey --second-wifi MySensorsWiFi --reboot
 #
 # Options:
-#   --name NAME              the Teleonome's name (letters, digits, _; also the hostname)            required
+#   --name NAME              the Teleonome's name (letters, digits, _)                                required
+#   --hostname HOST          the Pi's hostname (default: the name, as Ra is Ra.local; only when NAME.local is already
+#                            taken, e.g. annabelle-teleonome / chinampa-teleonome: annabelle.local and chinampa.local are their ESP32s)
 #   --bundle DIR             organs already built: DIR/jars/*.jar, DIR/jars/Heart.jar, DIR/jars/ROOT.war,
 #                            DIR/denomes/Egg.denome, optionally DIR/apache-tomcat-<v>.tar.gz
 #   --build                  instead of --bundle: build every organ here from GitHub (buildorgans.sh; slow)
@@ -49,7 +51,7 @@ T=/home/pi/Teleonome
 LOG=/home/pi/createteleonome.log
 exec > >(tee -a "$LOG") 2>&1
 
-NAME="" BUNDLE="" BUILD=false EGG="" DENOME="" SECRET_FILE="" TZONE="Australia/Melbourne" COUNTRY="AU"
+NAME="" HOSTNAME_WANTED="" BUNDLE="" BUILD=false EGG="" DENOME="" SECRET_FILE="" TZONE="Australia/Melbourne" COUNTRY="AU"
 SECOND_SSID="" SECOND_PASS="" TOMCAT_VERSION="9.0.113" REBOOT=false
 LOCK_DOWN=false RESTRICTED_KEY="" FORCED_COMMAND=""
 SPERMS=() OWNER_KEYS=()
@@ -58,6 +60,7 @@ die() { echo "FAILED: $*"; exit 1; }
 while [ $# -gt 0 ]; do
     case "$1" in
         --name) NAME="$2"; shift 2 ;;
+        --hostname) HOSTNAME_WANTED="$2"; shift 2 ;;
         --bundle) BUNDLE="$(cd "$2" && pwd)"; shift 2 ;;
         --build) BUILD=true; shift ;;
         --egg) EGG="$2"; shift 2 ;;
@@ -89,6 +92,8 @@ step 1 "Checks"
 [ "$(id -un)" = "pi" ] || die "run this as the user pi (it uses sudo where it needs root)"
 sudo -n true 2>/dev/null || die "pi needs passwordless sudo (Raspberry Pi OS has it by default)"
 [[ "$NAME" =~ ^[A-Za-z][A-Za-z0-9_]{1,30}$ ]] || die "--name: starts with a letter, then letters, digits or _ (2-31 characters)"
+HOSTNAME_WANTED="${HOSTNAME_WANTED:-$(echo "$NAME" | tr '_' '-')}"
+[[ "$HOSTNAME_WANTED" =~ ^[A-Za-z0-9]([A-Za-z0-9-]{0,61}[A-Za-z0-9])?$ ]] || die "--hostname: letters, digits and - (1-63 characters)"
 [ "${NAME,,}" != "egg" ] || die "--name: pick a name other than Egg"
 if [ -z "$BUNDLE" ] && [ "$BUILD" = false ]; then die "give --bundle DIR (organs already built) or --build"; fi
 if [ -n "$BUNDLE" ]; then
@@ -131,19 +136,19 @@ JAVA_MAJOR=$(java -version 2>&1 | sed -n 's/.*version "\([0-9]*\).*/\1/p' | head
 
 # ---------------------------------------------------------------------------------------------------------------
 step 3 "Name, time zone, country, groups"
-if [ "$(hostname)" != "$NAME" ]; then
-    sudo hostnamectl set-hostname "$NAME"
+if [ "$(hostname)" != "$HOSTNAME_WANTED" ]; then
+    sudo hostnamectl set-hostname "$HOSTNAME_WANTED"
     if grep -q '^127\.0\.1\.1' /etc/hosts; then
-        sudo sed -i "s/^127\.0\.1\.1.*/127.0.1.1\t$NAME/" /etc/hosts
+        sudo sed -i "s/^127\.0\.1\.1.*/127.0.1.1\t$HOSTNAME_WANTED/" /etc/hosts
     else
-        echo -e "127.0.1.1\t$NAME" | sudo tee -a /etc/hosts >/dev/null
+        echo -e "127.0.1.1\t$HOSTNAME_WANTED" | sudo tee -a /etc/hosts >/dev/null
     fi
 fi
 sudo timedatectl set-timezone "$TZONE"
 if command -v raspi-config >/dev/null; then sudo raspi-config nonint do_wifi_country "$COUNTRY" || true; fi
 for g in dialout gpio i2c spi; do getent group $g >/dev/null && sudo usermod -a -G $g pi; done
 sudo systemctl enable --now ssh >/dev/null 2>&1 || true
-echo "hostname $NAME ($NAME.local), time zone $TZONE, WiFi country $COUNTRY"
+echo "Teleonome $NAME, hostname $HOSTNAME_WANTED ($HOSTNAME_WANTED.local), time zone $TZONE, WiFi country $COUNTRY"
 
 # ---------------------------------------------------------------------------------------------------------------
 step 4 "Folders"
@@ -332,7 +337,7 @@ fi
 echo
 echo "== DONE =="
 echo "$NAME was created in $(( $(date +%s) - START )) s. Log: $LOG"
-echo "Web page: http://$NAME.local/   Organs start at boot (teleonome.service), Medula keeps them running."
+echo "Web page: http://$HOSTNAME_WANTED.local/   Organs start at boot (teleonome.service), Medula keeps them running."
 if [ "$REBOOT" = true ]; then
     echo "rebooting"
     sudo reboot

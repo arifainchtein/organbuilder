@@ -259,8 +259,9 @@ step 10 "Start at boot"
 sudo cp "$HERE/scripts/teleonome.service" /etc/systemd/system/teleonome.service
 sudo systemctl daemon-reload
 sudo systemctl enable teleonome.service
-# Medula, the watchdog, every 5 minutes (once)
-( crontab -l 2>/dev/null | grep -v 'StartMedula.sh' ; echo "*/5 * * * * $T/StartMedula.sh >> $T/cronlogs/medula.log 2>&1" ) | crontab -
+# Medula, the watchdog, every 5 minutes (once). 2026-12-19: '|| true' - a fresh Pi has no crontab, so crontab -l
+# fails and grep -v finds nothing; under set -e/pipefail that ended the script here (Chinampa's first run)
+{ crontab -l 2>/dev/null | grep -v 'StartMedula.sh' || true; echo "*/5 * * * * $T/StartMedula.sh >> $T/cronlogs/medula.log 2>&1"; } | crontab -
 echo "teleonome.service enabled; Medula in pi's crontab"
 
 # ---------------------------------------------------------------------------------------------------------------

@@ -126,8 +126,9 @@ echo "Creating $NAME ($(uname -m), $(grep PRETTY_NAME /etc/os-release | cut -d= 
 
 # ---------------------------------------------------------------------------------------------------------------
 step 2 "Packages"
-PKGS="default-jdk-headless postgresql curl ca-certificates unzip openssl avahi-daemon iw rfkill cron"
-[ "$BUILD" = true ] && PKGS="$PKGS git maven"
+# git and maven always (2026-12-21): every Teleonome can rebuild its own organs from GitHub with buildorgans.sh /
+# buildorgan.sh, also one made from the factory's bundle (chinampa-teleonome had neither)
+PKGS="default-jdk-headless postgresql curl ca-certificates unzip openssl avahi-daemon iw rfkill cron git maven"
 sudo apt-get update -q
 sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -q $PKGS
 java -version 2>&1 | head -1
@@ -137,12 +138,16 @@ JAVA_MAJOR=$(java -version 2>&1 | sed -n 's/.*version "\([0-9]*\).*/\1/p' | head
 # ---------------------------------------------------------------------------------------------------------------
 step 3 "Name, time zone, country, groups"
 if [ "$(hostname)" != "$HOSTNAME_WANTED" ]; then
-    sudo hostnamectl set-hostname "$HOSTNAME_WANTED"
+    # /etc/hosts first, keeping the old name too: renamed first, every sudo after it said "unable to resolve host"
+    # until /etc/hosts caught up (2026-12-19, Chinampa's clean run)
+    OLD_HOSTNAME="$(hostname)"
     if grep -q '^127\.0\.1\.1' /etc/hosts; then
-        sudo sed -i "s/^127\.0\.1\.1.*/127.0.1.1\t$HOSTNAME_WANTED/" /etc/hosts
+        sudo sed -i "s/^127\.0\.1\.1.*/127.0.1.1\t$HOSTNAME_WANTED $OLD_HOSTNAME/" /etc/hosts
     else
-        echo -e "127.0.1.1\t$HOSTNAME_WANTED" | sudo tee -a /etc/hosts >/dev/null
+        echo -e "127.0.1.1\t$HOSTNAME_WANTED $OLD_HOSTNAME" | sudo tee -a /etc/hosts >/dev/null
     fi
+    sudo hostnamectl set-hostname "$HOSTNAME_WANTED"
+    sudo sed -i "s/^127\.0\.1\.1.*/127.0.1.1\t$HOSTNAME_WANTED/" /etc/hosts
 fi
 sudo timedatectl set-timezone "$TZONE"
 if command -v raspi-config >/dev/null; then sudo raspi-config nonint do_wifi_country "$COUNTRY" || true; fi
@@ -253,6 +258,12 @@ else
     mv $T/Teleonome.denome.new $T/Teleonome.denome
 fi
 cp $T/Teleonome.denome $T/Teleonome.original
+# InitOperationalMode: the Hypothalamus reads it at start and its PulseThread compares it with the Denome's identity;
+# without it the first pulse dies with a NullPointerException (Chinampa, 2026-12-20). No newline: compared with equals().
+if [ ! -f $T/InitOperationalMode ]; then
+    printf 'Organism' > $T/InitOperationalMode
+    echo "InitOperationalMode written (Organism)"
+fi
 
 # ---------------------------------------------------------------------------------------------------------------
 step 10 "Start at boot"

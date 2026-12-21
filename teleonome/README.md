@@ -32,8 +32,10 @@ Hippocrates is not part of a Teleonome.
 ## Building instead
 
 `--build` in place of `--bundle` runs `buildorgans.sh`, which clones every organ from its public GitHub repository
-into `/home/pi/Teleonome/build` and builds them all with this repository's `pom.xml`. `buildorgan.sh <repo>` rebuilds
-one organ. Nobody needs a password: the repositories are public.
+into `/home/pi/Teleonome/build` and builds them all with this repository's `pom.xml`. `buildorgans.sh framework
+TeleonomeHypothalamus` rebuilds only those (framework first, whatever the order), and `buildorgan.sh <repo>` one organ;
+both scripts are in `/home/pi/Teleonome` on every Teleonome, with git and maven, bundle or not. Nobody needs a
+password: the repositories are public.
 
 ## What is here
 

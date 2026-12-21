@@ -127,8 +127,9 @@ echo "Creating $NAME ($(uname -m), $(grep PRETTY_NAME /etc/os-release | cut -d= 
 # ---------------------------------------------------------------------------------------------------------------
 step 2 "Packages"
 # git and maven always (2026-12-21): every Teleonome can rebuild its own organs from GitHub with buildorgans.sh /
-# buildorgan.sh, also one made from the factory's bundle (chinampa-teleonome had neither)
-PKGS="default-jdk-headless postgresql curl ca-certificates unzip openssl avahi-daemon iw rfkill cron git maven"
+# buildorgan.sh, also one made from the factory's bundle (chinampa-teleonome had neither). avahi-utils (2026-12-21):
+# avahi-browse, which ModuleDiscovery uses to find the DigitalStables modules on the network (_digitalstables._tcp)
+PKGS="default-jdk-headless postgresql curl ca-certificates unzip openssl avahi-daemon avahi-utils iw rfkill cron git maven"
 sudo apt-get update -q
 sudo DEBIAN_FRONTEND=noninteractive apt-get install -y -q $PKGS
 java -version 2>&1 | head -1
